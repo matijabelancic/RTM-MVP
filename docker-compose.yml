@@ -1,0 +1,40 @@
+# Local development: PostgreSQL + .NET Aspire dashboard (OTLP traces, metrics, logs at http://localhost:18888).
+# Run the API from your IDE (Development profile) or uncomment the api service.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: rtm
+      POSTGRES_USER: rtm
+      POSTGRES_PASSWORD: rtm
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rtm -d rtm"]
+      interval: 5s
+      retries: 10
+
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.4
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "18888:18888"   # UI
+      - "4317:18889"    # OTLP gRPC
+
+  # api:
+  #   build: { context: ., dockerfile: src/Rtm.Api/Dockerfile }
+  #   environment:
+  #     ASPNETCORE_ENVIRONMENT: Development
+  #     ConnectionStrings__Rtm: Host=postgres;Database=rtm;Username=rtm;Password=rtm
+  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+  #     BlobStore__RootPath: /data/blobs
+  #   ports: ["8080:8080"]
+  #   volumes: [blobs:/data/blobs]
+  #   depends_on: { postgres: { condition: service_healthy } }
+
+volumes:
+  pgdata:
+  # blobs:

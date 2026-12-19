@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain: no package references, no infrastructure. Enforced by Rtm.Architecture.Tests. -->
+  <PropertyGroup>
+    <RootNamespace>Rtm.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rtm.Domain.Tests" />
+  </ItemGroup>
+</Project>

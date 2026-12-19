@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Generates the XML report definition and the XSD from a template version. No I/O, no infrastructure. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Rtm.Domain\Rtm.Domain.csproj" />
+  </ItemGroup>
+</Project>

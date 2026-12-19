@@ -1,0 +1,188 @@
+### RTM MVP walkthrough — run top to bottom (VS Code REST Client / Rider / Visual Studio)
+@base = http://localhost:5080
+
+### 1. Code lists
+POST {{base}}/api/dictionary/code-lists
+Content-Type: application/json
+
+{ "code": "CURRENCY", "name": "Currency", "items": [ { "code": "EUR", "label": "Euro" }, { "code": "USD", "label": "US dollar" } ] }
+
+###
+POST {{base}}/api/dictionary/code-lists
+Content-Type: application/json
+
+{ "code": "SEC_TYPE", "name": "Security type", "items": [ { "code": "OBV", "label": "Obveznica" }, { "code": "KZ", "label": "Komercijalni zapis" } ] }
+
+### 2. Report
+POST {{base}}/api/reports
+Content-Type: application/json
+
+{ "code": "MOD_T", "name": "Godišnje izvješće mirovinskog osiguravajućeg društva", "frequency": "Yearly" }
+
+### 3. First template version
+# @name version
+POST {{base}}/api/reports/MOD_T/versions
+Content-Type: application/json
+
+{ "version": "3.0", "validFrom": "2026-01-01" }
+
+###
+@versionId = {{version.response.body.id}}
+
+### 4. Form with fields
+# @name form
+POST {{base}}/api/versions/{{versionId}}/forms
+Content-Type: application/json
+
+{ "code": "MOD_IFP", "name": "Izvještaj o financijskom položaju", "required": true }
+
+###
+@formId = {{form.response.body.id}}
+
+PUT {{base}}/api/versions/{{versionId}}/forms/{{formId}}
+Content-Type: application/json
+
+{ "name": "Izvještaj o financijskom položaju", "order": 10, "required": true,
+  "fields": [ { "code": "Employees", "label": "Number of employees", "dataType": { "kind": "Integer" }, "required": true } ] }
+
+### 5. Fixed table
+# @name fixed
+POST {{base}}/api/versions/{{versionId}}/forms/{{formId}}/tables
+Content-Type: application/json
+
+{ "code": "T_PASIVA", "name": "Pasiva", "kind": "Fixed" }
+
+###
+PUT {{base}}/api/versions/{{versionId}}/tables/{{fixed.response.body.id}}
+Content-Type: application/json
+If-Match: "{{fixed.response.body.rowVersion}}"
+
+{
+  "name": "Pasiva", "order": 10,
+  "layout": {
+    "columns": [
+      { "code": "C0010", "label": "Zadnji dan prethodne poslovne godine", "order": 10, "dataType": { "kind": "Decimal", "precision": 18, "scale": 2 } },
+      { "code": "C0020", "label": "Izvještajni datum", "order": 20, "required": true, "dataType": { "kind": "Decimal", "precision": 18, "scale": 2 } }
+    ],
+    "rows": [
+      { "code": "R0010", "label": "KAPITAL I REZERVE", "order": 10, "metricCode": "MAMOUNT", "coordinates": { "DPozicija": "020" } },
+      { "code": "R0020", "label": "Upisani kapital", "order": 20, "metricCode": "MAMOUNT", "coordinates": { "DPozicija": "021" } },
+      { "code": "R0030", "label": "Rezerve kapitala", "order": 30, "metricCode": "MAMOUNT", "coordinates": { "DPozicija": "022" } }
+    ],
+    "excludedCells": [ "R0030C0010" ]
+  }
+}
+
+### 6. Open table (second form)
+# @name form2
+POST {{base}}/api/versions/{{versionId}}/forms
+Content-Type: application/json
+
+{ "code": "A1", "name": "Dugoročni dužnički vrijednosni papiri" }
+
+###
+# @name open
+POST {{base}}/api/versions/{{versionId}}/forms/{{form2.response.body.id}}/tables
+Content-Type: application/json
+
+{ "code": "T", "name": "Vrijednosni papiri", "kind": "Open" }
+
+###
+PUT {{base}}/api/versions/{{versionId}}/tables/{{open.response.body.id}}
+Content-Type: application/json
+
+{
+  "name": "Vrijednosni papiri", "order": 10,
+  "layout": {
+    "columns": [
+      { "code": "C0010", "label": "Vrsta papira", "order": 10, "required": true, "dataType": { "kind": "Enumeration", "codeListCode": "SEC_TYPE" } },
+      { "code": "C0020", "label": "ISIN", "order": 20, "isKey": true, "dataType": { "kind": "String", "maxLength": 12, "pattern": "[A-Z]{2}[A-Z0-9]{9}[0-9]" } },
+      { "code": "C0050", "label": "Valuta", "order": 30, "dataType": { "kind": "Enumeration", "codeListCode": "CURRENCY" } },
+      { "code": "C0080", "label": "Nominalna vrijednost", "order": 40, "required": true, "dataType": { "kind": "Decimal", "precision": 18, "scale": 2 } }
+    ]
+  }
+}
+
+### 7. Rules (type-checked on save)
+POST {{base}}/api/versions/{{versionId}}/rules/check
+Content-Type: application/json
+
+{ "expression": "{MOD_IFP.T_PASIVA.R0099.C0020} = 0" }
+
+###
+POST {{base}}/api/versions/{{versionId}}/rules
+Content-Type: application/json
+
+{ "code": "R001", "expression": "{MOD_IFP.T_PASIVA.R0010.C0020} = {MOD_IFP.T_PASIVA.R0020.C0020} + {MOD_IFP.T_PASIVA.R0030.C0020}", "severity": "Error", "message": "Kapital i rezerve must equal the sum of its components." }
+
+###
+POST {{base}}/api/versions/{{versionId}}/rules
+Content-Type: application/json
+
+{ "code": "R002", "expression": "{A1.T.*.C0080} >= 0", "severity": "Error", "message": "Nominal value must not be negative." }
+
+### 8. Pre-publish check, then publish
+GET {{base}}/api/versions/{{versionId}}/design-issues
+
+###
+POST {{base}}/api/versions/{{versionId}}/publish
+
+###
+GET {{base}}/api/versions/{{versionId}}/package/xsd
+
+### 9. Submit (valid)
+# @name sub1
+POST {{base}}/api/reports/MOD_T/versions/3.0/submissions
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="urn:rtm:report:MOD_T:3.0" reportCode="MOD_T" templateVersion="3.0">
+  <Header><EntityCode>BANK001</EntityCode><PeriodEnd>2026-12-31</PeriodEnd></Header>
+  <MOD_IFP>
+    <Employees>42</Employees>
+    <T_PASIVA>
+      <R0010><C0010>250</C0010><C0020>300</C0020></R0010>
+      <R0020><C0010>100</C0010><C0020>100</C0020></R0020>
+      <R0030><C0020>200</C0020></R0030>
+    </T_PASIVA>
+  </MOD_IFP>
+  <A1><T>
+    <Row><C0010>OBV</C0010><C0020>HR0000000001</C0020><C0050>EUR</C0050><C0080>1000</C0080></Row>
+  </T></A1>
+</Report>
+
+###
+GET {{base}}{{sub1.response.headers.Location}}
+
+### 10. Submit (invalid: rule R001 and R002 fail)
+# @name sub2
+POST {{base}}/api/reports/MOD_T/versions/3.0/submissions
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="urn:rtm:report:MOD_T:3.0" reportCode="MOD_T" templateVersion="3.0">
+  <Header><EntityCode>BANK002</EntityCode><PeriodEnd>2026-12-31</PeriodEnd></Header>
+  <MOD_IFP>
+    <Employees>7</Employees>
+    <T_PASIVA>
+      <R0010><C0020>999</C0020></R0010>
+      <R0020><C0020>100</C0020></R0020>
+      <R0030><C0020>200</C0020></R0030>
+    </T_PASIVA>
+  </MOD_IFP>
+  <A1><T>
+    <Row><C0010>KZ</C0010><C0020>HR0000000002</C0020><C0080>-5</C0080></Row>
+  </T></A1>
+</Report>
+
+###
+GET {{base}}{{sub2.response.headers.Location}}
+
+### 11. Next version (copy-on-write) and applicable version
+POST {{base}}/api/reports/MOD_T/versions
+Content-Type: application/json
+
+{ "version": "3.1", "validFrom": "2026-01-01", "basedOnVersion": "3.0" }
+
+###
+GET {{base}}/api/reports/MOD_T/applicable-version?periodEnd=2026-12-31

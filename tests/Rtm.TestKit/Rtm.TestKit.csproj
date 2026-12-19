@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reference templates and sample submissions shared by all test projects. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Rtm.Domain\Rtm.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Streaming validation of submitted XML against a published package. No I/O beyond the given stream. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Rtm.Domain\Rtm.Domain.csproj" />
+    <ProjectReference Include="..\Rtm.Generation\Rtm.Generation.csproj" />
+  </ItemGroup>
+</Project>
